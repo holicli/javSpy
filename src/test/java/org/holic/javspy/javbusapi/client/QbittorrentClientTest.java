@@ -45,6 +45,10 @@ class QbittorrentClientTest {
                 requests.add(chain.request());
                 return responses.removeFirst().request(chain.request()).build();
             }).build());
+    private final Pan115Client pan115 = new Pan115Client("", "0", objectMapper, new Pan115TokenStore(null),
+            new OkHttpClient.Builder().addInterceptor(chain -> {
+                throw new AssertionError("unconfigured 115 client must not send requests");
+            }).build());
 
     @Test
     void reportsOnlyRequestedCodesWithDownloadsInProgress() throws Exception {
@@ -59,7 +63,7 @@ class QbittorrentClientTest {
                 + "{\"name\":\"TEST-0100\",\"state\":\"forcedDL\"},"
                 + "{\"name\":\"OTHER-007\",\"state\":\"downloading\"}"
                 + "]");
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new MagnetDownloadController(client)).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new MagnetDownloadController(client, pan115)).build();
         List<String> codes = List.of("test-001", "TAG-002", "PAUSE-003", "DONE-004", "WAIT-005",
                 "PEERS-006", "TEST-010", "test-001");
 
@@ -80,7 +84,7 @@ class QbittorrentClientTest {
         reply(200, "Ok.").addHeader("Set-Cookie", "QBT_SID_8085=fixture; Path=/; HttpOnly");
         reply(200, "[{\"name\":\"TEST-0010\",\"tags\":\"TEST-001A, XTEST-001\"}]");
         reply(200, "Ok.");
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new MagnetDownloadController(client)).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new MagnetDownloadController(client, pan115)).build();
 
         mvc.perform(post(DOWNLOAD_PATH)
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
@@ -121,7 +125,7 @@ class QbittorrentClientTest {
     void returnsAlreadyExistsWhenATaskNameContainsTheSameCode() throws Exception {
         reply(200, "Ok.").addHeader("Set-Cookie", "SID=fixture; Path=/");
         reply(200, TORRENT_INFO);
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new MagnetDownloadController(client)).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new MagnetDownloadController(client, pan115)).build();
 
         mvc.perform(post(DOWNLOAD_PATH)
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)

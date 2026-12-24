@@ -1,4 +1,4 @@
-﻿# JavSpy
+# JavSpy
 
 使用 Java 11 构建后端，前端构建产物由 Spring Boot 提供。修改前端后在 `frontend` 运行
 `npm run build`，然后在项目根目录运行 `mvn test` 或 `mvn package`。
@@ -20,6 +20,7 @@
 | `JAVBUS_API_URL` / `JAVBUS_API_TOKEN` | 自托管 JavBus API 地址与鉴权 |
 | `JAVBUS_API_PROXY_ENABLED` / `JAVBUS_API_PROXY_HOST` / `JAVBUS_API_PROXY_PORT` | 下载封面时的代理 |
 | `JAVSPY_QBITTORRENT_URL` / `JAVSPY_QBITTORRENT_USERNAME` / `JAVSPY_QBITTORRENT_PASSWORD` | 磁力弹窗「下载」使用的 qBittorrent WebUI 连接 |
+| `JAVSPY_PAN115_CLIENT_ID` / `JAVSPY_PAN115_SAVE_DIR_ID` | 磁力弹窗「115」云下载的 115 开放平台 AppID / 保存目录 ID（默认 `0` 为默认目录） |
 | `IMAGE_STORAGE_PATH` / `PIC_DIR` | 容器内图片目录 / 宿主机挂载目录 |
 | `MYBATIS_LOG_IMPL` | SQL 日志实现；生产建议 `org.apache.ibatis.logging.nologging.NoLoggingImpl` |
 | `JAVA_TOOL_OPTIONS` | JVM 参数 |
@@ -74,6 +75,36 @@ javspy:
         url: http://192.168.0.108:8085
         username: admin
         password: "在此填入 WebUI 密码"
+```
+
+### 115 云下载
+
+在桌面侧栏「115 配置」或手机底栏「115」打开 `/#/pan115`。配置对整个实例生效，
+请仅向可信用户开放页面和接口。保存 AppID 后磁力弹窗才显示「115」按钮。
+
+1. 到 [115 开放平台](https://open.115.com/) 申请应用，获取 AppID（Client ID）。
+2. 在配置页填写 AppID 和保存目录 ID（默认 `0`），保存后立即生效。数据库 `javspy_pan115_config`
+   优先于环境变量 `JAVSPY_PAN115_CLIENT_ID`、`JAVSPY_PAN115_SAVE_DIR_ID` 和 YAML。
+   仅修改目录会保留授权；更换或清空 AppID 会移除本地授权，清空后即使设置了环境变量也会关闭云下载。
+3. 点击「扫码授权」，用手机 115 App 扫码并确认。也可在首次下载时扫码，授权后自动继续提交。
+   授权使用设备码 + PKCE，不需要 AppSecret，也无需配置回调地址。
+4. 授权得到的 access_token / refresh_token 保存在数据库表 `javspy_pan115_token`
+   （首次使用时自动建表；数据库账号没有建表权限时，可手工执行
+   `src/main/resources/sql/pan115_token_ddl.sql`）。access_token 过期会自动用
+   refresh_token 续期并写回数据库；续期失败时再次点击会重新引导扫码授权。
+5. 磁力弹窗的「下载中」标记会同时合并 qBittorrent 和 115 的任务状态（115 按任务状态
+   0/1 判断下载中）。115 未配置、未授权或接口异常都不影响原有的 qBittorrent「下载」按钮。
+6. 115 有云下载配额和存储空间限制，配额用完或空间不足时界面会显示服务端返回的原因。
+
+Docker Compose 部署时，`.env` 会整体注入容器，填好上述变量后执行
+`docker compose up -d --force-recreate` 即可。本地运行可以在
+`application-qbittorrent-local.yml`（或 `application-local.yml`）里配置：
+
+```yaml
+javspy:
+    pan115:
+        client-id: "在此填入 115 开放平台 AppID"
+        save-dir-id: "0"
 ```
 
 ### Linux：生成并加载环境变量文件

@@ -45,7 +45,7 @@
                 <el-table-column label="字幕" width="60" align="center">
                     <template #default="{ row }">{{ row.subtitle ? '是' : '—' }}</template>
                 </el-table-column>
-                <el-table-column label="操作" :width="isMobile ? 132 : 264" align="center" fixed="right">
+                <el-table-column label="操作" :width="isMobile ? 132 : 330" align="center" fixed="right">
                     <template #default="{ row }">
                         <div class="magnet-actions">
                             <el-button size="small" type="warning" plain @click="stage(row)">
@@ -65,12 +65,24 @@
                             >
                                 下载
                             </el-button>
+                            <el-button
+                                v-if="pan115.configured"
+                                size="small"
+                                type="primary"
+                                plain
+                                :loading="submitting115.has(row.magnet)"
+                                @click="download115(row)"
+                            >
+                                115
+                            </el-button>
                         </div>
                     </template>
                 </el-table-column>
             </el-table>
         </template>
     </el-dialog>
+
+    <Pan115AuthDialog v-model="authVisible" @authorized="onAuthorized" />
 </template>
 
 <script setup>
@@ -79,6 +91,7 @@ import { ElMessage } from 'element-plus'
 import { javbusApi, copyText } from '@/api'
 import { stageMagnet, stageMagnets } from '@/store/staging'
 import { useMobile } from '@/composables/useMobile'
+import Pan115AuthDialog from './Pan115AuthDialog.vue'
 
 const isMobile = useMobile()
 const dialogWidth = computed(() => (isMobile.value ? '96%' : '820px'))
@@ -99,10 +112,34 @@ const refreshing = ref(false)
 const error = ref('')
 const magnets = ref([])
 const downloading = ref(new Set())
+const submitting115 = ref(new Set())
+const pan115 = ref({ configured: false, authorized: false })
+const authVisible = ref(false)
+// 等待扫码授权后要提交的磁力（不参与渲染，不需要响应式）
+let pending115 = null
 
 watch(visible, (v) => {
-    if (v) load()
+    if (v) {
+        load()
+        refreshPan115Status()
+    } else {
+        pending115 = null
+    }
 })
+
+watch(authVisible, (v) => {
+    if (!v) pending115 = null
+})
+
+async function refreshPan115Status() {
+    try {
+        const res = await javbusApi.pan115Status()
+        const data = res.data || {}
+        pan115.value = { configured: !!data.configured, authorized: !!data.authorized }
+    } catch (e) {
+        pan115.value = { configured: false, authorized: false }
+    }
+}
 
 async function load() {
     loading.value = true
@@ -203,6 +240,49 @@ async function download(magnet) {
     } finally {
         downloading.value.delete(magnet)
     }
+}
+
+/** 提交到 115 云下载：未授权时先弹扫码框，授权成功后自动继续提交。 */
+async function download115(row) {
+    if (submitting115.value.has(row.magnet)) return
+    if (!pan115.value.configured) {
+        ElMessage.warning('请先在「115 配置」页面填写 AppID')
+        return
+    }
+    if (!pan115.value.authorized) {
+        pending115 = { magnet: row.magnet }
+        authVisible.value = true
+        return
+    }
+    submitting115.value.add(row.magnet)
+    try {
+        const res = await javbusApi.downloadMagnet115(props.code, row.magnet)
+        if (res.data === 'ALREADY_EXISTS') {
+            ElMessage.info(res.message || '115 中已存在')
+        } else {
+            ElMessage.success(res.message || '已提交到 115 云下载')
+        }
+        window.dispatchEvent(new Event('javspy:downloads-changed'))
+    } catch (e) {
+        const msg = e.message || ''
+        if (msg.includes('授权')) {
+            pan115.value.authorized = false
+            pending115 = { magnet: row.magnet }
+            authVisible.value = true
+            ElMessage.warning(msg)
+        } else {
+            ElMessage.error('115 云下载失败：' + msg)
+        }
+    } finally {
+        submitting115.value.delete(row.magnet)
+    }
+}
+
+function onAuthorized() {
+    pan115.value.authorized = true
+    const pending = pending115
+    pending115 = null
+    if (pending) download115(pending)
 }
 </script>
 

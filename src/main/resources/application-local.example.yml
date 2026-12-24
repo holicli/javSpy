@@ -37,3 +37,9 @@ conf:
         request-interval-ms: 300
         count-cache-ms: 5000
         print-json: false
+
+# 115 云下载：在 open.115.com 申请的 AppID；save-dir-id 为 "0" 时使用默认下载目录
+javspy:
+    pan115:
+        client-id: ""
+        save-dir-id: "0"

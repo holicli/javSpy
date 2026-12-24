@@ -27,6 +27,10 @@
                     <el-icon><CopyDocument /></el-icon>
                     <span>Emby 去重</span>
                 </el-menu-item>
+                <el-menu-item index="/pan115">
+                    <el-icon><Setting /></el-icon>
+                    <span>115 配置</span>
+                </el-menu-item>
             </el-menu>
             <div class="sidebar-footer">
                 <div class="emby-box">
@@ -94,6 +98,10 @@
             <router-link to="/emby-duplicate" class="tab" exact-active-class="tab-active">
                 <el-icon :size="20"><CopyDocument /></el-icon>
                 <span>去重</span>
+            </router-link>
+            <router-link to="/pan115" class="tab" exact-active-class="tab-active">
+                <el-icon :size="20"><Setting /></el-icon>
+                <span>115</span>
             </router-link>
         </nav>
     </div>

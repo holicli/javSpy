@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -30,8 +29,6 @@ import java.util.stream.Collectors;
 public class QbittorrentClient {
 
     private static final String MAGNET_PREFIX = "magnet:?";
-    private static final Pattern FILM_CODE = Pattern.compile("[A-Z0-9]+(?:[ ._-]+[A-Z0-9]+)*");
-    private static final String CODE_SEPARATOR = "[ ._-]*";
     private static final Set<String> DOWNLOADING_STATES = Set.of(
             "downloading", "forcedDL", "metaDL", "forcedMetaDL", "stalledDL", "allocating");
 
@@ -69,11 +66,11 @@ public class QbittorrentClient {
     }
 
     public synchronized AddResult addMagnet(String code, String magnet) {
-        String filmCode = normalizeCode(code);
+        String filmCode = FilmCodes.normalizeCode(code);
         if (filmCode == null) {
             throw new IllegalArgumentException("请提供有效的影片番号");
         }
-        Pattern titleCode = titleCodePattern(filmCode);
+        Pattern titleCode = FilmCodes.titleCodePattern(filmCode);
         String link = StringUtils.trimToEmpty(magnet);
         if (!StringUtils.startsWithIgnoreCase(link, MAGNET_PREFIX)
                 || link.length() == MAGNET_PREFIX.length()
@@ -110,11 +107,11 @@ public class QbittorrentClient {
                     .filter(torrent -> DOWNLOADING_STATES.contains(torrent.state))
                     .collect(Collectors.toList());
             return codes.stream().distinct().filter(code -> {
-                String filmCode = normalizeCode(code);
+                String filmCode = FilmCodes.normalizeCode(code);
                 if (filmCode == null) {
                     return false;
                 }
-                Pattern titleCode = titleCodePattern(filmCode);
+                Pattern titleCode = FilmCodes.titleCodePattern(filmCode);
                 return downloading.stream().anyMatch(torrent -> torrent.matches(titleCode));
             }).collect(Collectors.toList());
         } catch (IOException e) {
@@ -124,24 +121,6 @@ public class QbittorrentClient {
 
     private boolean isConfigured() {
         return baseUrl != null && !StringUtils.isAnyBlank(username, password);
-    }
-
-    private static String normalizeCode(String code) {
-        String normalized = Normalizer.normalize(StringUtils.trimToEmpty(code), Normalizer.Form.NFKC)
-                .trim().toUpperCase(Locale.ROOT);
-        if (normalized.length() > 64 || !FILM_CODE.matcher(normalized).matches()) {
-            return null;
-        }
-        return normalized.replaceAll("[ ._-]+", "-");
-    }
-
-    private static Pattern titleCodePattern(String filmCode) {
-        String expression = String.join(CODE_SEPARATOR, filmCode.split("-"));
-        if (filmCode.matches("FC2(?:-PPV)?-[0-9]+")) {
-            expression = "FC2(?:" + CODE_SEPARATOR + "PPV)?" + CODE_SEPARATOR
-                    + StringUtils.substringAfterLast(filmCode, "-");
-        }
-        return Pattern.compile("(?<![A-Z0-9])" + expression + "(?![A-Z0-9])", Pattern.CASE_INSENSITIVE);
     }
 
     private boolean torrentExists(Pattern titleCode) throws IOException {

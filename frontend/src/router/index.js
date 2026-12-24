@@ -9,6 +9,7 @@ import StarSearchView from '@/views/StarSearchView.vue'
 const router = createRouter({
     history: createWebHashHistory(),
     routes: [
+        { path: '/pan115', name: 'pan115', component: () => import('@/views/Pan115View.vue'), meta: { title: '115 配置' } },
         { path: '/', name: 'movies', component: MovieListView, meta: { title: '影片库' } },
         { path: '/newest', name: 'newest', component: NewestView, meta: { title: '最新入库' } },
         { path: '/star', name: 'star', component: StarSearchView, meta: { title: '演员搜索' } },

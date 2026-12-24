@@ -86,6 +86,14 @@ export const javbusApi = {
 
     downloadingCodes: (codes) => http.post('/javbus-api/magnets/downloading', codes),
 
+    // 115 云下载：状态 / 扫码授权（设备码 + PKCE） / 提交磁力
+    pan115Status: () => http.get('/javbus-api/pan115/status'),
+    pan115Config: () => http.get('/javbus-api/pan115/config'),
+    savePan115Config: (config) => http.post('/javbus-api/pan115/config', config),
+    pan115AuthStart: () => http.post('/javbus-api/pan115/auth/start'),
+    pan115AuthPoll: (sessionId) => http.get('/javbus-api/pan115/auth/poll', { params: { sessionId } }),
+    downloadMagnet115: (code, magnet) => http.post('/javbus-api/magnets/download115', { code, magnet }),
+
     // 刷新单部影片磁力
     refreshMagnets: (code) =>
         http.post('/javbus-api/magnets/refresh', null, { params: { code } }),
